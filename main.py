@@ -1,5 +1,6 @@
 """Entry point for Clash of Pens."""
 
+import asyncio
 import sys
 
 import pygame
@@ -21,7 +22,7 @@ from game.splash_screen import SplashScreen
 from game.title_screen import TitleScreen
 
 
-def main():
+async def main():
     pygame.init()
     settings.load()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -53,10 +54,12 @@ def main():
         screen.fill(BG_COLOR)
         manager.current.draw(screen)
         pygame.display.flip()
+        await asyncio.sleep(0)
 
     pygame.quit()
-    sys.exit()
+    if sys.platform != "emscripten":
+        sys.exit()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
