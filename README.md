@@ -7,7 +7,7 @@
   [![Engine](https://img.shields.io/badge/engine-pygame--ce-ED225D.svg?style=flat&logo=gamemaker&logoColor=white)](https://pyga.me/)
   [![Physics](https://img.shields.io/badge/physics-pymunk%206.x-F7931E.svg?style=flat&logo=atom&logoColor=white)](http://www.pymunk.org/)
   [![Platform Support](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg?style=flat&logo=windows&logoColor=white)]()
-  [![Build Status](https://img.shields.io/badge/tests-109%20passed-2ea44f.svg?style=flat&logo=githubactions&logoColor=white)](https://github.com/SaKin32/Clash_of_pens/actions)
+  [![Build Status](https://img.shields.io/badge/tests-105%20passed-2ea44f.svg?style=flat&logo=githubactions&logoColor=white)](https://github.com/SaKin32/Clash_of_pens/actions)
 </div>
 
 ---
@@ -105,12 +105,12 @@ When a player clicks and drags on a pen, the launch engine registers the displac
 
 $$v_{\text{launch}} = v_{\text{max}} \cdot \left(\frac{d - d_{\text{min}}}{d_{\text{max}} - d_{\text{min}}}\right)^{\gamma}$$
 
-with $\gamma = 1.5$ (`POWER_CURVE`) and $v_{\text{max}} = 1200\text{ px/s}$. This design affords fine-grained precision for delicate tactical nudges while preserving heavy kinetic energy for full pulls.
+with $\gamma = 1.5$ (`POWER_CURVE`) and $v_{\text{max}} = 2200\text{ px/s}$ (`MAX_SHOT_SPEED`). This design affords fine-grained precision for delicate tactical nudges while preserving heavy kinetic energy for full pulls.
 
 - **Torque and End-Flick Spin:** Flicks applied away from the pen's center of mass generate angular impulses. The flick spin factor (`FLICK_SPIN_BOOST = 0.40`) scales rotational torque up to a strict cap of $11.0\text{ rad/s}$ (`MAX_SPIN`), generating between half a turn to one full spin on maximum power edge flicks.
 
 ### 2.4 Table Boundary, Edge Wobble, and Falling Physics
-The desk surface is a centered rectangular coordinate zone ($1280 \times 720$ pixels by default). Unlike walled arenas, the boundary represents an open physical cliff edge.
+While the application displays at a standard $1280 \times 720$ resolution, the tabletop arena is a centered wooden playing surface spanning $1140 \times 565$ pixels (`BOARD_RECT = (70, 95, 1140, 565)`), surrounded by a visible classroom bench background. Unlike walled arenas, the boundary represents an open physical cliff edge.
 
 - **Edge Distance Metric:** The system tracks the proximity of each pen's center of gravity relative to the desk boundary:
 
@@ -182,28 +182,30 @@ In PvC mode, the human player takes Player 1, while Player 2 is driven by the in
 The AI operates across three distinct profiles:
 
 1. **Easy Difficulty:**
-   - Evaluates 0 look-ahead candidates (`candidates = 0`).
-   - Aims directly at the opponent pen with wide Gaussian angular noise ($\sigma = 0.30\text{ rad}$) and power variance ($\sigma = 0.25$).
-   - Possesses a 15% blunder probability (`blunder_chance = 0.15`), causing erratic flicks in random directions. Zero safety awareness.
+   - Evaluates 0 look-ahead candidates (`candidates = 0`, no look-ahead simulation).
+   - Aims directly at the opponent pen with Gaussian angular noise ($\sigma = 0.28\text{ rad}$) and power variance ($\sigma = 0.20$).
+   - Possesses a 12% blunder probability (`blunder_chance = 0.12`), causing erratic flicks in random directions. Zero safety awareness (`safety = 0.0`).
 
 2. **Medium Difficulty:**
-   - Evaluates 18 candidate shots per turn within a $\pm 0.45\text{ rad}$ envelope around the target.
-   - Simulates each candidate trajectory forward in time up to 150 frames at 60 FPS in a headless simulation sandbox.
-   - Scores candidates using an objective fitness function: rewarding opponent proximity to the edge while penalizing self-jeopardy (`safety = 0.35`).
-   - Applies low humanizing noise ($\sigma_{\text{angle}} = 0.07\text{ rad}$, $\sigma_{\text{power}} = 0.10$).
+   - Evaluates 24 candidate shots per turn within a $\pm 0.45\text{ rad}$ envelope around the target.
+   - Simulates each candidate trajectory forward in time up to 150 frames at 60 FPS in a headless simulation sandbox (`AI_SIM_MAX_FRAMES = 150`).
+   - Scores candidates using an objective fitness function: rewarding opponent proximity to the edge while penalizing self-jeopardy (`safety = 0.25`).
+   - Striking position variance: `grab_spread = 0.40`.
+   - Applies humanizing noise ($\sigma_{\text{angle}} = 0.09\text{ rad}$, $\sigma_{\text{power}} = 0.10$).
 
 3. **Hard Difficulty:**
-   - Evaluates 70 focused candidates plus 8 wild exploratory candidates across an expanded $0.80\text{ rad}$ cone.
-   - Permits strike positions along the entire length of the pen (`grab_spread = 0.90`), utilizing intentional off-center torque to spin into opponents.
-   - High self-preservation factor (`safety = 0.50`), with minimal error variance ($\sigma_{\text{angle}} = 0.015\text{ rad}$, $\sigma_{\text{power}} = 0.03$).
+   - Evaluates 120 focused candidates plus 16 wild exploratory candidates across an expanded $0.80\text{ rad}$ cone.
+   - Permits strike positions along the entire length of the pen (`grab_spread = 1.0`), utilizing intentional off-center torque to spin into opponents.
+   - High self-preservation factor (`safety = 0.45`), with razor-thin error variance ($\sigma_{\text{angle}} = 0.005\text{ rad}$, $\sigma_{\text{power}} = 0.01$).
 
 ### 4.2 Player vs Player (PvP) - Single Match (1v1)
-Local turn-based competition on a shared keyboard and mouse. Players take turns flicking their chosen pen. Rounds are tracked on a Best-of-3 schedule.
+Local turn-based competition on a shared keyboard and mouse. Players take turns flicking their chosen pen. Rounds are tracked on a Best-of-5 schedule (first to 3 round wins).
 
 ### 4.3 Player vs Player (PvP) - Team Match (2v2)
 Team Mode introduces squad-based tabletop warfare (`game/match.py`):
-- Squad Configuration: 2-pen formation per team (P1A, P1B vs P2A, P2B).
-- Sequential Turns: Players alternate step-by-step turns with their assigned pens (P1A -> P2A -> P1B -> P2B), with visual gold lighting indicating active turn.
+- Squad Configuration: 2-pen formation per team (P1A, P1B vs P2A, P2B) with ample initial spacing (`TEAM_PEN_SPACING = 0.46`) providing 90px clear separation to prevent start collisions.
+- Sequential Turns: Players alternate step-by-step turns with their assigned pens (P1A -> P2A -> P1B -> P2B). Only the active pen can be grabbed and flicked.
+- Visual Turn Indicators: The active pen glows with an organic golden breathing pulse and light sweep directly on the pen sprite, alongside a pulsating gold-bordered identification pill tag (`P1A`, `P1B`, `P2A`, `P2B`).
 - Elimination Rules: Any pen knocked over the desk perimeter is permanently eliminated from that round.
 - Turn Allowances: Team matches receive scaled turn allowances (30 turns) to ensure tactical depth.
 - Victory Condition: Knock all opposing pens off the desk, or hold the pen majority when the turn ceiling is reached.
@@ -211,7 +213,7 @@ Team Mode introduces squad-based tabletop warfare (`game/match.py`):
 ### 4.4 Match Lifecycle, Scoring, and Resolution
 - **Turn Timer:** 20.0 seconds per turn (`TURN_TIME_LIMIT`). An on-screen countdown bar shifts to warning crimson at $\le 5.0$ seconds. If the timer expires, the move is forfeited.
 - **Round Ceiling:** 20 turns per player (`ROUND_TURN_LIMIT`). Reaching the limit without an elimination results in a draw.
-- **Match Format:** Best of 3 rounds (`ROUNDS_TO_WIN = 2`).
+- **Match Format:** Best of 5 rounds (`ROUNDS_TO_WIN = 3`, first to 3 round wins).
 - **Rematch Integration:** Quick-restart functionality via the <kbd>R</kbd> key upon match conclusion.
 
 ---
@@ -424,15 +426,16 @@ A core engineering highlight of Clash of Pens is its headless execution capabili
    pytest -v -s
    ```
 
-### Test Coverage Summary
-- `tests/test_ai.py`: Validates bot candidate generation, profile constraints, and deterministic decision-making.
-- `tests/test_balance.py`: Asserts pen attribute invariants across mass, bounciness, and geometric boundaries.
-- `tests/test_match.py`: Validates match state transitions, round scoring, sudden death transitions, and fall detection.
-- `tests/test_pens.py`: Verifies pen factory generation and legacy configuration key migrations.
-- `tests/test_pen_select.py`: Validates pen selection UI states and roster limits.
-- `tests/test_save.py`: Verifies atomic disk writes, corrupted JSON handling, and schema validation.
-- `tests/test_smoke.py`: Validates clean initialization and tear-down of the game engine.
-- `tests/test_team.py`: Validates squad turn alternation, pen elimination, and multi-pen victory conditions.
+### Test Coverage Summary (105 Passed Unit & System Tests)
+Clash of Pens features an exhaustive suite of 105 automated unit and regression tests (106 total with full headless balance simulation):
+- `tests/test_ai.py` (18 tests): Validates bot candidate generation, profile constraints, and deterministic decision-making.
+- `tests/test_balance.py` (4 tests): Asserts pen attribute invariants across mass, bounciness, and geometric boundaries.
+- `tests/test_match.py` (29 tests): Validates match state transitions, round scoring, sudden death transitions, and fall detection.
+- `tests/test_pens.py` (7 tests): Verifies pen factory generation and legacy configuration key migrations.
+- `tests/test_pen_select.py` (10 tests): Validates pen selection UI states and roster limits.
+- `tests/test_save.py` (7 tests): Verifies atomic disk writes, corrupted JSON handling, and schema validation.
+- `tests/test_smoke.py` (2 tests): Validates clean initialization and tear-down of the game engine.
+- `tests/test_team.py` (28 tests): Validates squad turn alternation, pen elimination, and multi-pen victory conditions.
 
 ---
 
@@ -499,10 +502,9 @@ The project includes an optimized PyInstaller specification file (`ClashOfPens.s
 Clash_of_pens/
 │
 ├── assets/                          # Static multimedia assets and binary resources
-│   ├── font.ttf                     # Interface typography
-│   ├── bg_img.png                   # Primary menu and stage background
-│   ├── pens/                        # High-resolution raster textures for each pen
-│   └── sounds/                      # Music tracks and audio soundscapes
+│   ├── fonts/                       # Interface typography (MotionControl-Bold.otf)
+│   ├── images/                      # Sprites, backgrounds, pen textures, and wooden UI badges
+│   └── sounds/                      # Music tracks (OGG) and physical impact soundscapes (MP3)
 │
 ├── common/                          # Global constants, data classes, and path resolvers
 │   ├── __init__.py
